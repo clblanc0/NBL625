@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EEG Chapter — Interactive Template</title>
+  <meta name="description" content="Interactive EEG chapter template with collapsible sections, sidebar TOC, interactive figures, code highlighting, and glossary tooltips." />
+
+  <!-- Highlight.js for code highlighting (feature #4) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js" defer></script>
+  <script defer>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+    });
+  </script>
+
+  <style>
+    :root{
+      --bg: #0b0e14;
+      --panel: #11161f;
+      --ink: #e8eef7;
+      --muted: #9bb0c9;
+      --accent: #5cc8ff;
+      --accent-2:#9d7dff;
+      --accent-3:#4df2b0;
+      --border:#1f2835;
+      --toc-w: 300px;
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: light){
+      :root{ --bg:#f6f8fb; --panel:#ffffff; --ink:#1d2330; --muted:#4a5b73; --border:#e6ebf2; }
+    }
+    *{ box-sizing:border-box }
+    html{ scroll-behavior:smooth }
+    body{
+      margin:0; background:var(--bg); color:var(--ink);
+      font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+    }
+    a{ color:var(--accent); text-decoration:none }
+    a:hover{ text-decoration:underline }
+
+    /* Layout */
+    .shell{ display:grid; grid-template-columns: var(--toc-w) 1fr; min-height:100dvh }
+    nav#toc{
+      position:sticky; top:0; height:100dvh; overflow:auto;
+      background:var(--panel); border-right:1px solid var(--border);
+      padding:20px; 
+    }
+    main{
+      padding:24px clamp(16px, 4vw, 48px); max-width: 1000px; width: 100%;
+      margin: 0 auto; 
+    }
+
+    /* TOC */
+    .brand{ font-weight:700; letter-spacing:.3px; margin-bottom:12px }
+    .search{ width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--ink) }
+    .toc-list{ list-style:none; padding:12px 0 0; margin:0 }
+    .toc-list li{ margin:6px 0 }
+    .toc-list a{ display:block; padding:6px 8px; border-radius:8px; color:var(--ink) }
+    .toc-list a:hover{ background:rgba(92,200,255,.12) }
+    .toc-section{ margin-top:18px; font-size:.9rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted) }
+
+    /* Cards / sections */
+    .section{
+      background:var(--panel); border:1px solid var(--border); border-radius: var(--radius);
+      padding:20px 22px; margin: 16px 0 24px; 
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+    }
+    h1{ font-size:clamp(28px, 4vw, 42px); margin: 8px 0 6px }
+    h2{ font-size:clamp(20px, 3vw, 26px); margin: 0 0 10px }
+    h3{ font-size:18px; margin: 12px 0 8px }
+    p{ margin:10px 0 }
+
+    /* Collapsible details (feature #1) */
+    details{ border:1px solid var(--border); border-radius:12px; padding:0; background:transparent; margin: 12px 0 }
+    summary{
+      cursor:pointer; list-style:none; padding:14px 18px; font-weight:600;
+      display:flex; align-items:center; gap:10px; user-select:none; 
+    }
+    summary::marker{ display:none }
+    summary .caret{ inline-size: 10px; block-size:10px; border-right:2px solid var(--ink); border-bottom:2px solid var(--ink); transform: rotate(-45deg); transition:.2s transform }
+    details[open] summary .caret{ transform: rotate(45deg) }
+    .details-body{ padding: 0 18px 16px }
+
+    /* Glossary tooltip (feature #5) */
+    .gloss{ position:relative; border-bottom:1px dotted var(--accent); cursor:help; }
+    .gloss .tip{
+      position:absolute; left:0; top:calc(100% + 6px); min-width:220px; max-width: 360px; 
+      background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px 12px; 
+      color:var(--ink); font-size:.95rem; line-height:1.5; box-shadow:0 6px 20px rgba(0,0,0,.22);
+      opacity:0; visibility:hidden; transform: translateY(-4px); transition:.18s;
+      z-index:50;
+    }
+    .gloss:focus .tip, .gloss:hover .tip{ opacity:1; visibility:visible; transform: translateY(0) }
+
+    /* Interactive figure panel (feature #3) */
+    .figure{
+      display:grid; gap:14px; grid-template-columns: 1fr; 
+    }
+    .controls{ display:grid; gap:10px; grid-template-columns: 1fr 1fr; }
+    .control{ background:transparent; border:1px solid var(--border); border-radius:12px; padding:12px }
+    canvas{ width:100%; height:220px; background:#0a0f16; border-radius:12px; border:1px solid var(--border) }
+
+    /* Code block + copy button (feature #4) */
+    .codewrap{ position:relative; }
+    .copybtn{
+      position:absolute; right:10px; top:10px; border:1px solid var(--border); background:var(--panel);
+      color:var(--ink); padding:6px 10px; border-radius:8px; cursor:pointer; font-size:.9rem;
+    }
+    .copybtn:active{ transform: translateY(1px) }
+
+    /* Back to top */
+    .totop{ position:fixed; right:16px; bottom:16px; padding:10px 12px; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--ink); cursor:pointer }
+
+    /* Small screens */
+    @media (max-width: 960px){
+      .shell{ grid-template-columns: 1fr }
+      nav#toc{ position:relative; height:auto }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Feature #2: Sidebar TOC with search filter -->
+    <nav id="toc" aria-label="Table of Contents">
+      <div class="brand">EEG Chapter</div>
+      <input id="tocSearch" class="search" type="search" placeholder="Filter sections…" aria-label="Filter sections" />
+      <div class="toc-section">Sections</div>
+      <ul class="toc-list" id="tocList">
+        <li><a href="#intro">1. Introduction</a></li>
+        <li><a href="#biophysics">2. Biophysical Basis</a></li>
+        <li><a href="#instrumentation">3. Instrumentation & Setup</a></li>
+        <li><a href="#acq">4. Acquisition & QC</a></li>
+        <li><a href="#analysis">5. Signal Processing</a></li>
+        <li><a href="#apps">6. Applications</a></li>
+        <li><a href="#example">8. Practical Example</a></li>
+        <li><a href="#code">Code Snippets</a></li>
+        <li><a href="#glossary">Glossary</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <header class="section" id="top">
+        <h1>Electroencephalography (EEG): Principles, Methods, and Applications</h1>
+        <p>This interactive chapter template implements (1) collapsible sections, (2) a table of contents sidebar with search, (3) interactive figures for EEG rhythms, (4) syntax‑highlighted code blocks with copy buttons, and (5) hover/click glossary tooltips.</p>
+      </header>
+
+      <!-- Feature #1: Collapsible sections using <details> -->
+      <section class="section" id="intro" aria-labelledby="intro-h">
+        <h2 id="intro-h">1. Introduction to EEG</h2>
+        <details open>
+          <summary><span class="caret" aria-hidden="true"></span>1.1 What is EEG?</summary>
+          <div class="details-body">
+            <p><span class="gloss" tabindex="0">EEG<span class="tip">Electroencephalography. Noninvasive measurement of voltage fluctuations generated by neuronal population activity recorded at the scalp.</span></span> measures voltage fluctuations at the scalp arising from synchronous postsynaptic potentials in cortical pyramidal neurons.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret" aria-hidden="true"></span>1.2 Why EEG Matters</summary>
+          <div class="details-body">
+            <ul>
+              <li>Millisecond temporal resolution</li>
+              <li>Portable and relatively low cost</li>
+              <li>Complementary to fMRI/MEG/fNIRS</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret" aria-hidden="true"></span>1.3 Fundamental Concepts</summary>
+          <div class="details-body">
+            <p>Neural oscillations, event‑related potentials (ERPs), and the frequency band taxonomy (delta, theta, alpha, beta, gamma).</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="biophysics">
+        <h2>2. Biophysical Basis of EEG</h2>
+        <details open>
+          <summary><span class="caret"></span>2.1 Neuronal Origins</summary>
+          <div class="details-body">
+            <p>EEG reflects the summed, synchronous <span class="gloss" tabindex="0">PSPs<span class="tip">Post‑synaptic potentials. Graded voltage changes at synapses that summate spatially and temporally.</span></span> in aligned cortical pyramidal cells.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret"></span>2.2 Volume Conduction & Dipoles</summary>
+          <div class="details-body">
+            <p>Field spread through cerebrospinal fluid, skull, and scalp filtered by tissue conductivities yields broad topographies at the surface.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="instrumentation">
+        <h2>3. Instrumentation & Setup</h2>
+        <details open>
+          <summary><span class="caret"></span>3.1 System Components</summary>
+          <div class="details-body">
+            <ul>
+              <li>Electrodes (wet/dry), caps, gel/saline</li>
+              <li>Amplifiers, references, ADC, and filters</li>
+              <li>Event I/O and synchronization</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret"></span>3.2 10–20 / 10–10 Placement</summary>
+          <div class="details-body">
+            <p>Landmarks: nasion, inion, preauricular points; labels: Fp1, F3, Cz, Oz, etc.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="acq">
+        <h2>4. Acquisition & Quality Control</h2>
+        <details open>
+          <summary><span class="caret"></span>4.1 Prep & Impedance</summary>
+          <div class="details-body">
+            <p>Skin prep, impedance checks (&lt;5–10 kΩ typical), baseline and calibration.</p>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret"></span>4.2 Artifacts</summary>
+          <div class="details-body">
+            <ul>
+              <li>EOG (blinks/saccades), EMG, ECG</li>
+              <li>Line noise (50/60 Hz), cable/motion artifacts</li>
+              <li>Mitigation: filtering, regression, ICA</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="analysis">
+        <h2>5. Signal Processing</h2>
+        <details open>
+          <summary><span class="caret"></span>5.1 Preprocessing</summary>
+          <div class="details-body">
+            <ul>
+              <li>Bandpass filtering and notch</li>
+              <li>Re‑referencing (average, mastoids, etc.)</li>
+              <li>Epoching and baseline correction</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary><span class="caret"></span>5.2 Frequency & Time–Frequency</summary>
+          <div class="details-body">
+            <p>Welch PSD, STFT, and wavelets (Morlet) for dynamic spectral analysis.</p>
+          </div>
+        </details>
+
+        <!-- Feature #3: Interactive EEG rhythm figure -->
+        <h3>Interactive Figure: Simulated EEG Rhythm</h3>
+        <div class="figure">
+          <canvas id="eegCanvas" aria-label="Simulated EEG waveform canvas"></canvas>
+          <div class="controls" role="group" aria-label="Waveform controls">
+            <label class="control">Frequency (Hz)
+              <input id="freq" type="range" min="1" max="40" value="10" step="1" aria-label="Frequency" />
+              <output id="freqOut" for="freq">10</output>
+            </label>
+            <label class="control">Amplitude (µV)
+              <input id="amp" type="range" min="5" max="100" value="40" step="1" aria-label="Amplitude" />
+              <output id="ampOut" for="amp">40</output>
+            </label>
+          </div>
+          <p class="muted">Tip: Set ~10 Hz for an <span class="gloss" tabindex="0">alpha rhythm<span class="tip">Alpha band typically 8–13 Hz, prominent over occipital cortex with eyes closed.</span></span>; 20–30 Hz approximates beta.</p>
+        </div>
+      </section>
+
+      <section class="section" id="apps">
+        <h2>6. Applications (Cognitive, Clinical, BCI)</h2>
+        <details>
+          <summary><span class="caret"></span>6.1 Cognitive Neuroscience</summary>
+          <div class="details-body"><p>Attention, working memory, sleep, consciousness.</p></div>
+        </details>
+        <details>
+          <summary><span class="caret"></span>6.2 Clinical EEG</summary>
+          <div class="details-body"><p>Epilepsy, sleep medicine, encephalopathy, coma.</p></div>
+        </details>
+      </section>
+
+      <!-- Feature #4: Code snippets with highlighting and copy buttons -->
+      <section class="section" id="code">
+        <h2>Code Snippets</h2>
+        <p>Example preprocessing in Python (MNE) and MATLAB (EEGLAB) with syntax highlighting and one‑click copy.</p>
+
+        <div class="codewrap">
+          <button class="copybtn" data-copy="#py1">Copy</button>
+          <pre><code id="py1" class="language-python">import mne
+raw = mne.io.read_raw_fif('subject_raw.fif', preload=True)
+raw.filter(1., 40.)  # bandpass 1–40 Hz
+ica = mne.preprocessing.ICA(n_components=20, random_state=97)
+ica.fit(raw)
+raw_clean = ica.apply(raw.copy())
+events = mne.find_events(raw_clean)
+epochs = mne.Epochs(raw_clean, events, event_id={'target': 1}, tmin=-0.2, tmax=0.8, baseline=(None, 0))
+psd, freqs = mne.time_frequency.psd_welch(epochs, fmin=1, fmax=40)
+</code></pre>
+        </div>
+
+        <div class="codewrap">
+          <button class="copybtn" data-copy="#mat1">Copy</button>
+          <pre><code id="mat1" class="language-matlab">EEG = pop_loadset('subject_raw.set');
+EEG = pop_eegfiltnew(EEG, 1, 40); % bandpass 1–40 Hz
+EEG = pop_runica(EEG, 'icatype', 'runica');
+EEG = pop_subcomp(EEG, [1 3], 0); % remove blink/muscle ICs
+EEG = pop_epoch(EEG, {'target'}, [-0.2 0.8], 'epochinfo', 'yes');
+[pxx,f] = pwelch(double(EEG.data(:,:)), [], [], [1:40], EEG.srate);
+</code></pre>
+        </div>
+      </section>
+
+      <!-- Feature #5: Glossary tooltips -->
+      <section class="section" id="glossary">
+        <h2>Glossary</h2>
+        <p><span class="gloss" tabindex="0">ERP<span class="tip">Event‑Related Potential: time‑locked voltage deflection to a stimulus or event after averaging many trials.</span></span>, <span class="gloss" tabindex="0">ICA<span class="tip">Independent Component Analysis: blind source separation used to isolate artifact and neural sources.</span></span>, <span class="gloss" tabindex="0">PSD<span class="tip">Power Spectral Density: distribution of signal power across frequencies.</span></span></p>
+      </section>
+
+      <footer class="section">
+        <p>© 2025 Your Name — Adapt this template freely. Add references, figures, datasets, and more sections as needed.</p>
+      </footer>
+    </main>
+  </div>
+
+  <button class="totop" onclick="window.scrollTo({top:0, behavior:'smooth'})" aria-label="Back to top">↑</button>
+
+  <script>
+    // TOC search filter (feature #2)
+    const tocSearch = document.getElementById('tocSearch');
+    const tocList = document.getElementById('tocList');
+    tocSearch?.addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      tocList.querySelectorAll('li').forEach(li => {
+        const t = li.textContent.toLowerCase();
+        li.style.display = t.includes(q) ? '' : 'none';
+      });
+    });
+
+    // Copy buttons for code blocks (feature #4)
+    document.querySelectorAll('.copybtn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const sel = btn.getAttribute('data-copy');
+        const el = document.querySelector(sel);
+        if(!el) return;
+        try{
+          await navigator.clipboard.writeText(el.textContent);
+          btn.textContent = 'Copied!';
+          setTimeout(()=> btn.textContent = 'Copy', 1200);
+        }catch(err){
+          btn.textContent = 'Copy failed';
+          setTimeout(()=> btn.textContent = 'Copy', 1200);
+        }
+      });
+    });
+
+    // Interactive EEG waveform (feature #3)
+    const canvas = document.getElementById('eegCanvas');
+    const ctx = canvas.getContext('2d');
+    const freq = document.getElementById('freq');
+    const amp = document.getElementById('amp');
+    const freqOut = document.getElementById('freqOut');
+    const ampOut = document.getElementById('ampOut');
+
+    let t = 0; const dt = 1/240; // simulation time step
+
+    function resizeCanvas(){
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth; const h = canvas.clientHeight;
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function pinkNoise(){
+      // crude 1/f-ish noise via filtered white noise
+      const white = (Math.random()*2-1) * 0.5;
+      pinkNoise.last = 0.98*(pinkNoise.last||0) + 0.02*white;
+      return pinkNoise.last;
+    }
+
+    function draw(){
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      ctx.clearRect(0,0,W,H);
+
+      // axes
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for(let y=0; y<=H; y+=40){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
+      ctx.stroke();
+
+      const f = parseFloat(freq.value);
+      const A = parseFloat(amp.value) / 100 * (H*0.35);
+      freqOut.textContent = f.toFixed(0);
+      ampOut.textContent = (parseFloat(amp.value)).toFixed(0);
+
+      // draw signal
+      ctx.strokeStyle = '#5cc8ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const N = 800; // samples to draw
+      for(let i=0; i<N; i++){
+        const x = i / (N-1);
+        const y = Math.sin(2*Math.PI*(t + x)*f) // base rhythm
+                + 0.25*Math.sin(2*Math.PI*(t + x)*f*2) // harmonic
+                + 0.15*pinkNoise(); // noise
+        const X = x * W;
+        const Y = H*0.5 - y*A;
+        if(i===0) ctx.moveTo(X,Y); else ctx.lineTo(X,Y);
+      }
+      ctx.stroke();
+
+      t += dt;
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
